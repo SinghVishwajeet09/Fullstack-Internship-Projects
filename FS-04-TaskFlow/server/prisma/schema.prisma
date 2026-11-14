@@ -1,0 +1,291 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum IssuePriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum IssueType {
+  TASK
+  BUG
+  STORY
+  EPIC
+}
+
+enum SprintStatus {
+  PLANNING
+  ACTIVE
+  COMPLETED
+}
+
+enum SubscriptionPlan {
+  FREE
+  PRO
+  ENTERPRISE
+}
+
+model Tenant {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  plan      SubscriptionPlan @default(FREE)
+  stripeCustomerId  String?
+  stripeSubId       String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users       TenantUser[]
+  workspaces  Workspace[]
+  webhooks    Webhook[]
+  auditLogs   AuditLog[]
+
+  @@map("tenants")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenants       TenantUser[]
+  assignedIssues Issue[]       @relation("AssignedTo")
+  reportedIssues Issue[]       @relation("ReportedBy")
+  comments       Comment[]
+  auditLogs      AuditLog[]
+
+  @@map("users")
+}
+
+model TenantUser {
+  id       String @id @default(uuid())
+  role     Role   @default(MEMBER)
+  joinedAt DateTime @default(now())
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenantId String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId   String
+
+  @@unique([tenantId, userId])
+  @@map("tenant_users")
+}
+
+model Workspace {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenantId String
+
+  projects Project[]
+
+  @@map("workspaces")
+}
+
+model Project {
+  id          String   @id @default(uuid())
+  name        String
+  key         String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+
+  boards  Board[]
+  sprints Sprint[]
+  issues  Issue[]
+
+  @@unique([workspaceId, key])
+  @@map("projects")
+}
+
+model Board {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  columns BoardColumn[]
+
+  @@map("boards")
+}
+
+model BoardColumn {
+  id       String @id @default(uuid())
+  name     String
+  position Int
+  color    String @default("#e2e8f0")
+
+  board   Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  boardId String
+
+  issues Issue[]
+
+  @@map("board_columns")
+}
+
+model Sprint {
+  id        String       @id @default(uuid())
+  name      String
+  goal      String?
+  status    SprintStatus @default(PLANNING)
+  startDate DateTime?
+  endDate   DateTime?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  issues Issue[]
+
+  @@map("sprints")
+}
+
+model Issue {
+  id          String        @id @default(uuid())
+  title       String
+  description String?
+  type        IssueType     @default(TASK)
+  priority    IssuePriority @default(MEDIUM)
+  position    Int           @default(0)
+  storyPoints Int?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  column   BoardColumn? @relation(fields: [columnId], references: [id])
+  columnId String?
+
+  sprint   Sprint? @relation(fields: [sprintId], references: [id])
+  sprintId String?
+
+  assignee   User?   @relation("AssignedTo", fields: [assigneeId], references: [id])
+  assigneeId String?
+
+  reporter   User   @relation("ReportedBy", fields: [reporterId], references: [id])
+  reporterId String
+
+  comments    Comment[]
+  attachments Attachment[]
+  labels      IssueLabel[]
+
+  @@map("issues")
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  issue   Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  issueId String
+
+  author   User   @relation(fields: [authorId], references: [id])
+  authorId String
+
+  parent   Comment?  @relation("CommentThread", fields: [parentId], references: [id])
+  parentId String?
+  replies  Comment[] @relation("CommentThread")
+
+  @@map("comments")
+}
+
+model Attachment {
+  id        String   @id @default(uuid())
+  filename  String
+  path      String
+  mimeType  String
+  size      Int
+  createdAt DateTime @default(now())
+
+  issue   Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  issueId String
+
+  @@map("attachments")
+}
+
+model Label {
+  id    String @id @default(uuid())
+  name  String
+  color String @default("#3b82f6")
+
+  issues IssueLabel[]
+
+  @@map("labels")
+}
+
+model IssueLabel {
+  issue   Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  issueId String
+  label   Label  @relation(fields: [labelId], references: [id], onDelete: Cascade)
+  labelId String
+
+  @@id([issueId, labelId])
+  @@map("issue_labels")
+}
+
+model Webhook {
+  id        String   @id @default(uuid())
+  url       String
+  events    String[]
+  secret    String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenantId String
+
+  @@map("webhooks")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenantId String
+
+  user   User?   @relation(fields: [userId], references: [id])
+  userId String?
+
+  @@index([tenantId, createdAt])
+  @@map("audit_logs")
+}
+
