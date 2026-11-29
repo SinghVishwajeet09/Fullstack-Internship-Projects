@@ -1,9 +1,9 @@
 # Individual Intern Reflection & Project Ownership Report
 
-**Intern Name:** Full-Stack Engineering Intern  
-**Internship Role:** Full-Stack Software Engineer, Database Architect & QA Lead  
+**Intern Name:** Vishwajeet Singh  
+**Internship Role:** Full-Stack Software Engineering Intern  
 **Project:** Learnova India — Learning Management System with Live Classes  
-**Duration:** Comprehensive Internship Term  
+**Duration:** 1-Month Internship Term (Sprint 2)  
 
 ---
 

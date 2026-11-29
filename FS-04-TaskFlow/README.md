@@ -270,7 +270,7 @@ Tests cover:
 │   └── Dockerfile             # Multi-stage Node.js production image
 ├── docker-compose.yml         # Full 4-service orchestration
 ├── PHASES.md                  # Phase-wise engineering tracker
-├── PRESENTATION.md            # 10-minute final presentation outline
+├── TaskFlow_Presentation.pptx # Final presentation slide deck
 └── REFLECTION.md              # Individual engineering reflection
 ```
 
